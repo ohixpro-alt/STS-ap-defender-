@@ -1,0 +1,200 @@
+--// SERVICES
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local lp = Players.LocalPlayer
+
+--// SETTINGS
+local BASE_DISTANCE = 15
+local TP_DISTANCE = 60
+
+--// STATES
+local autoDefenseEnabled = false
+local antiTPEnabled = false
+local triggeredPlayers = {}
+local lastPositions = {}
+
+--// FIND ADMIN REMOTE
+local function findAdminRemote()
+    for _, v in ipairs(game:GetDescendants()) do
+        if v:IsA("RemoteEvent") and v.Name:lower():find("352aad5") then
+            return v
+        end
+    end
+end
+local NetRemote = findAdminRemote()
+
+--// FIND BASE POSITIONS
+local basePositions = {}
+task.spawn(function()
+    task.wait(2)
+    local plots = Workspace:FindFirstChild("Plots")
+    if not plots then return end
+
+    for _, plot in ipairs(plots:GetChildren()) do
+        local sign = plot:FindFirstChild("PlotSign")
+        if sign and sign:FindFirstChild("SurfaceGui") then
+            local txt = sign.SurfaceGui.Frame.TextLabel
+            if txt and txt.Text:find(lp.DisplayName) then
+                local pods = plot:FindFirstChild("AnimalPodiums")
+                if pods then
+                    for _, m in ipairs(pods:GetChildren()) do
+                        if m:IsA("Model") then
+                            table.insert(basePositions, m:GetPivot().Position)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+--// GUI
+local gui = Instance.new("ScreenGui", lp.PlayerGui)
+gui.Name = "STSxAPDefense"
+gui.ResetOnSpawn = false
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.fromOffset(220, 170)
+main.Position = UDim2.fromScale(0.75, 0.25)
+main.BackgroundColor3 = Color3.fromRGB(170, 0, 255)
+main.Active = true
+main.Draggable = true
+Instance.new("UICorner", main).CornerRadius = UDim.new(0,12)
+
+local stroke = Instance.new("UIStroke", main)
+stroke.Color = Color3.fromRGB(170, 0, 255)
+stroke.Thickness = 2
+
+local title = Instance.new("TextLabel", main)
+title.Size = UDim2.new(1,0,0,28)
+title.BackgroundTransparency = 1
+title.Text = "STS AP Defense"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 16
+title.TextColor3 = Color3.fromRGB(170, 0, 255)
+
+--// AUTO DEF STATUS
+local autoStatus = Instance.new("TextLabel", main)
+autoStatus.Position = UDim2.fromOffset(0,32)
+autoStatus.Size = UDim2.new(1,0,0,18)
+autoStatus.BackgroundTransparency = 1
+autoStatus.Text = "Auto Defense: OFF"
+autoStatus.Font = Enum.Font.Gotham
+autoStatus.TextSize = 13
+autoStatus.TextColor3 = Color3.fromRGB(255,120,120)
+
+--// AUTO DEF BUTTON
+local autoBtn = Instance.new("TextButton", main)
+autoBtn.Position = UDim2.fromOffset(30,52)
+autoBtn.Size = UDim2.fromOffset(160,26)
+autoBtn.Text = "Toggle Auto Defense"
+autoBtn.Font = Enum.Font.GothamBold
+autoBtn.TextSize = 13
+autoBtn.TextColor3 = Color3.fromRGB(170, 0, 255)
+autoBtn.BackgroundColor3 = Color3.fromRGB(170, 0, 255)
+autoBtn.BorderSizePixel = 0
+Instance.new("UICorner", autoBtn).CornerRadius = UDim.new(0,8)
+
+autoBtn.MouseButton1Click:Connect(function()
+    autoDefenseEnabled = not autoDefenseEnabled
+    autoStatus.Text = autoDefenseEnabled and "Auto Defense: ON" or "Auto Defense: OFF"
+    autoStatus.TextColor3 = autoDefenseEnabled
+        and Color3.fromRGB(170, 0, 255)
+        or Color3.fromRGB(170, 0, 255)
+end)
+
+--// ANTI TP STATUS
+local tpStatus = Instance.new("TextLabel", main)
+tpStatus.Position = UDim2.fromOffset(0,82)
+tpStatus.Size = UDim2.new(1,0,0,18)
+tpStatus.BackgroundTransparency = 1
+tpStatus.Text = "Anti TP: OFF"
+tpStatus.Font = Enum.Font.Gotham
+tpStatus.TextSize = 13
+tpStatus.TextColor3 = Color3.fromRGB(255,120,120)
+
+--// ANTI TP BUTTON
+local tpBtn = Instance.new("TextButton", main)
+tpBtn.Position = UDim2.fromOffset(30,102)
+tpBtn.Size = UDim2.fromOffset(160,26)
+tpBtn.Text = "Toggle Anti TP"
+tpBtn.Font = Enum.Font.GothamBold
+tpBtn.TextSize = 13
+tpBtn.TextColor3 = Color3.fromRGB(170, 0, 255)
+tpBtn.BackgroundColor3 = Color3.fromRGB(170, 0, 255)
+tpBtn.BorderSizePixel = 0
+Instance.new("UICorner", tpBtn).CornerRadius = UDim.new(0,8)
+
+tpBtn.MouseButton1Click:Connect(function()
+    antiTPEnabled = not antiTPEnabled
+    tpStatus.Text = antiTPEnabled and "Anti TP: ON" or "Anti TP: OFF"
+    tpStatus.TextColor3 = antiTPEnabled
+        and Color3.fromRGB(170, 0, 255)
+        or Color3.fromRGB(170, 0, 255)
+end)
+
+--// DISCORD
+local discord = Instance.new("TextLabel", main)
+discord.Position = UDim2.fromOffset(0,140)
+discord.Size = UDim2.new(1,0,0,18)
+discord.BackgroundTransparency = 1
+discord.Text = "discord.gg/X5hdqFk8W3"
+discord.Font = Enum.Font.Gotham
+discord.TextSize = 12
+discord.TextColor3 = Color3.fromRGB(170, 0, 255)
+
+--// FIRE ADMIN (ONCE)
+local function fireAdmin(plr)
+    if triggeredPlayers[plr] then return end
+    triggeredPlayers[plr] = true
+
+    for _, cmd in ipairs({"balloon","inverse","rocket","tiny"}) do
+        NetRemote:FireServer(
+            "78a772b6-9e1c-4827-ab8b-04a07838f298",
+            plr,
+            cmd
+        )
+    end
+end
+
+--// MAIN LOOP
+RunService.Heartbeat:Connect(function()
+    if not autoDefenseEnabled or not NetRemote then return end
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= lp and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local root = plr.Character.HumanoidRootPart
+            local pos = root.Position
+            local nearBase = false
+
+            -- WALK-IN CHECK
+            for _, bpos in ipairs(basePositions) do
+                if (pos - bpos).Magnitude <= BASE_DISTANCE then
+                    fireAdmin(plr)
+                    nearBase = true
+                    break
+                end
+            end
+
+            -- ANTI TP CHECK (ONLY IF ENABLED)
+            if antiTPEnabled and lastPositions[plr] then
+                if (pos - lastPositions[plr]).Magnitude >= TP_DISTANCE then
+                    for _, bpos in ipairs(basePositions) do
+                        if (pos - bpos).Magnitude <= BASE_DISTANCE then
+                            fireAdmin(plr)
+                        end
+                    end
+                end
+            end
+
+            lastPositions[plr] = pos
+
+            -- RESET AFTER LEAVING
+            if not nearBase then
+                triggeredPlayers[plr] = nil
+            end
+        end
+    end
+end)
